@@ -1,0 +1,37 @@
+{
+  "name": "lunarpack",
+  "version": "0.1.0",
+  "description": "Pack a repository into one clean, secret-free context file sized to your token budget — zero dependencies, offline, CLI + web UI + MCP server.",
+  "bin": {
+    "lunarpack": "bin/lunarpack.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "web",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "start": "node bin/lunarpack.js",
+    "serve": "node bin/lunarpack.js serve"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "llm",
+    "context",
+    "ai",
+    "token-budget",
+    "repository",
+    "packer",
+    "mcp",
+    "cli",
+    "zero-dependency",
+    "redact"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,102 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: test (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["18", "20", "22", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test
+      - name: cli smoke
+        run: |
+          node bin/lunarpack.js --version
+          node bin/lunarpack.js . --focus "secret redaction" --budget 8k --list | tee /tmp/list.txt | grep -q "^\[x\] packed"
+          grep -q "src/redact.js" /tmp/list.txt
+          node bin/lunarpack.js . --focus "secret redaction" --budget 8k --out /tmp/context.md
+          grep -q "^# lunarpack context" /tmp/context.md
+          node bin/lunarpack.js . --format json --budget 4k | node -e '
+            let s = "";
+            process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const j = JSON.parse(s);
+              if (!Array.isArray(j.files) || j.files.length === 0) process.exit(1);
+              if (j.tokens > 4000) process.exit(1);
+              console.log("json ok:", j.files.length, "files,", j.tokens, "tokens");
+            });
+          '
+          node bin/lunarpack.js . --tree | grep -q "src/"
+          node bin/lunarpack.js . --format plain --budget 900 | head -1 | grep -q "LUNARPACK CONTEXT"
+
+  smoke:
+    name: server + mcp smoke (real processes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: boot playground and probe
+        run: |
+          node bin/lunarpack.js serve . --port 4199 > /tmp/serve.log 2>&1 &
+          SRV=$!
+          for i in $(seq 1 40); do
+            curl -sf http://127.0.0.1:4199/api/info >/dev/null && break
+            sleep 0.25
+          done
+          curl -sf http://127.0.0.1:4199/ | grep -q "lunarpack"
+          curl -sf http://127.0.0.1:4199/app.js | grep -q "/api/pack"
+          curl -sf http://127.0.0.1:4199/api/info | grep -q '"formats":\["markdown","xml","plain","json"\]'
+          curl -sf -D /tmp/headers.txt -X POST -H 'Content-Type: application/json' \
+            -d '{"focus":"secret redaction","budget":6000}' \
+            http://127.0.0.1:4199/api/pack > /tmp/pack.json
+          grep -qi "x-lunarpack-tokens" /tmp/headers.txt
+          grep -q '"packedFiles"' /tmp/pack.json
+          grep -q 'REDACTED:' /tmp/pack.json
+          grep -q '\[REDACTED:' /tmp/pack.json
+          curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+            -d '{"format":"docx"}' http://127.0.0.1:4199/api/pack | grep -q 400
+          curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+            -d '{not json' http://127.0.0.1:4199/api/pack | grep -q 400
+          kill $SRV
+          wait $SRV 2>/dev/null || true
+          echo "SERVER-SMOKE-OK"
+      - name: mcp smoke (stdio handshake)
+        run: |
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"pack_repository","arguments":{"budget":4000,"focus":"secret redaction"}}}' \
+            | node bin/lunarpack.js mcp . > /tmp/mcp.out
+          grep -q '"name":"lunarpack"' /tmp/mcp.out
+          grep -q '"pack_repository"' /tmp/mcp.out
+          grep -q '"pack_tree"' /tmp/mcp.out
+          grep -q 'lunarpack context' /tmp/mcp.out
+          echo "MCP-SMOKE-OK"
+      - name: init smoke in a scratch repo
+        run: |
+          BIN="$GITHUB_WORKSPACE/bin/lunarpack.js"
+          mkdir -p /tmp/scratch && cd /tmp/scratch
+          printf '# scratch\n\nA tiny demo about retry logic.\n' > README.md
+          node "$BIN" init
+          node "$BIN" . --format json | node -e '
+            let s = "";
+            process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const j = JSON.parse(s);
+              if (j.budget !== 32000) process.exit(1);
+              console.log("init ok:", j.files.length, "file(s), budget", j.budget);
+            });
+          '
+          echo "INIT-SMOKE-OK"

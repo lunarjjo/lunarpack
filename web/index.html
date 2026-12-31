@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>lunarpack — pack a repo for your AI</title>
+  <meta name="description" content="Pack a repository into one clean, secret-free context file sized to your token budget.">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="glow glow-a" aria-hidden="true"></div>
+  <div class="glow glow-b" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#e7c98b"/>
+            <stop offset="1" stop-color="#a78bfa"/>
+          </linearGradient>
+          <mask id="m">
+            <rect width="64" height="64" fill="#fff"/>
+            <circle cx="41" cy="27" r="21" fill="#000"/>
+          </mask>
+        </defs>
+        <circle cx="32" cy="32" r="23" fill="url(#g)" mask="url(#m)"/>
+        <circle cx="47" cy="15" r="2.4" fill="#e7c98b"/>
+        <circle cx="54" cy="27" r="1.5" fill="#a78bfa"/>
+      </svg>
+      <div>
+        <h1>lunarpack</h1>
+        <p>pack a repo into one clean, secret-free context for your AI</p>
+      </div>
+    </div>
+    <div class="repo-chip" id="repoChip" title="Repository root">…</div>
+  </header>
+
+  <main class="layout">
+    <aside class="side">
+      <section class="card controls">
+        <label class="field">
+          <span class="label">Focus</span>
+          <input id="focus" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. payment retry, auth flow…">
+        </label>
+        <div class="row">
+          <label class="field">
+            <span class="label">Token budget</span>
+            <select id="budget"></select>
+          </label>
+          <label class="field">
+            <span class="label">Format</span>
+            <select id="format"></select>
+          </label>
+        </div>
+        <div class="controls-foot">
+          <label class="check"><input type="checkbox" id="redact" checked><span>Redact secrets</span></label>
+          <button id="packBtn" class="primary" type="button">Pack</button>
+        </div>
+        <p class="hint" id="hint">Ranked by relevance. The packed files fit inside the budget.</p>
+      </section>
+
+      <section class="card files">
+        <div class="card-head">
+          <h2>Files</h2>
+          <span class="muted" id="fileSummary">—</span>
+        </div>
+        <div id="fileList" class="file-list" aria-label="Files selected for packing"></div>
+      </section>
+    </aside>
+
+    <section class="card output">
+      <div class="output-head">
+        <div class="stats" id="stats"></div>
+        <div class="actions">
+          <button id="copyBtn" type="button" disabled>Copy</button>
+          <button id="downloadBtn" type="button" disabled>Download</button>
+        </div>
+      </div>
+      <div class="meter" aria-hidden="true"><div class="meter-fill" id="meterFill"></div></div>
+      <pre id="preview" class="preview" tabindex="0">Packing…</pre>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
